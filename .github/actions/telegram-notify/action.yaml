@@ -9,7 +9,7 @@ inputs:
     description: 'Telegram chat ID'
     required: true
   os_name:
-    description: 'Operating system name (windows, linux, macos)'
+    description: 'Operating system name (windows, linux)'
     required: true
   provider:
     description: 'Provider being tested'
@@ -47,8 +47,6 @@ runs:
           echo "OS_DISPLAY=Windows" >> $GITHUB_ENV
         elif [[ "${{ inputs.os_name }}" == "linux" ]]; then
           echo "OS_DISPLAY=Linux" >> $GITHUB_ENV
-        elif [[ "${{ inputs.os_name }}" == "macos" ]]; then
-          echo "OS_DISPLAY=macOS" >> $GITHUB_ENV
         fi
 
     - name: Send message to Telegram

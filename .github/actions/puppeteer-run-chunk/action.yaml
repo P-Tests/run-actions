@@ -16,7 +16,7 @@ inputs:
     required: false
     default: ''
   os_name:
-    description: 'Operating system name (windows, linux, macos)'
+    description: 'Operating system name (windows, linux)'
     required: true
   os_config:
     description: 'OS-specific config file name'

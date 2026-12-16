@@ -6,7 +6,7 @@ inputs:
     description: 'Provider name (e.g. docspaceEU, ncoc, ocis)'
     required: true
   os_name:
-    description: 'Operating system name (windows, linux, macos)'
+    description: 'Operating system name (windows, linux)'
     required: true
   job_name_prefix:
     description: 'Display-name prefix of the chunk jobs for this provider, e.g. "DocSpace EU"'

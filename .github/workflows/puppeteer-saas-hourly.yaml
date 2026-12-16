@@ -14,7 +14,6 @@ on:
           - all
           - windows
           - linux
-          - macos
       test_path:
         description: 'Specific test file or directory'
         required: false
@@ -118,13 +117,11 @@ jobs:
         run: |
           OS="$OS_INPUT"
           if [ -z "$OS" ] || [ "$OS" == "all" ]; then
-            echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"},{"name":"linux","runner":"ubuntu-latest","config":"linux"},{"name":"macos","runner":"macos-latest","config":"mac"}]}' >> $GITHUB_OUTPUT
+            echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"},{"name":"linux","runner":"ubuntu-latest","config":"linux"}]}' >> $GITHUB_OUTPUT
           elif [ "$OS" == "windows" ]; then
             echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"}]}' >> $GITHUB_OUTPUT
           elif [ "$OS" == "linux" ]; then
             echo 'matrix={"os":[{"name":"linux","runner":"ubuntu-latest","config":"linux"}]}' >> $GITHUB_OUTPUT
-          elif [ "$OS" == "macos" ]; then
-            echo 'matrix={"os":[{"name":"macos","runner":"macos-latest","config":"mac"}]}' >> $GITHUB_OUTPUT
           fi
 
   install-deps:
@@ -269,30 +266,6 @@ jobs:
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
 
-  post-docspaceEU-macos:
-    name: Post - DocSpace EU - macos
-    needs: [prepare-docspaceEU, run-docspaceEU, start-docspaceEU]
-    if: ${{ always() && needs.start-docspaceEU.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report DocSpace EU - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: docspaceEU
-          os_name: macos
-          job_name_prefix: 'DocSpace EU'
-          project_name: ${{ inputs.project_name || 'docspace-saas' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-docspaceEU.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-
   prepare-docspaceUS:
     name: Prepare - DocSpace US
     needs: [setup, branch-config]
@@ -418,33 +391,9 @@ jobs:
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
 
-  post-docspaceUS-macos:
-    name: Post - DocSpace US - macos
-    needs: [prepare-docspaceUS, run-docspaceUS, start-docspaceUS]
-    if: ${{ always() && needs.start-docspaceUS.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report DocSpace US - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: docspaceUS
-          os_name: macos
-          job_name_prefix: 'DocSpace US'
-          project_name: ${{ inputs.project_name || 'docspace-saas' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-docspaceUS.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-
   clean-docspaceEU:
     name: Clean - DocSpace EU
-    needs: [prepare-docspaceEU, post-docspaceEU-windows, post-docspaceEU-linux, post-docspaceEU-macos]
+    needs: [prepare-docspaceEU, post-docspaceEU-windows, post-docspaceEU-linux]
     if: ${{ !cancelled() && needs.prepare-docspaceEU.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.clean }}
     runs-on: ubuntu-latest
     steps:
@@ -459,7 +408,7 @@ jobs:
 
   clean-docspaceUS:
     name: Clean - DocSpace US
-    needs: [prepare-docspaceUS, post-docspaceUS-windows, post-docspaceUS-linux, post-docspaceUS-macos]
+    needs: [prepare-docspaceUS, post-docspaceUS-windows, post-docspaceUS-linux]
     if: ${{ !cancelled() && needs.prepare-docspaceUS.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.clean }}
     runs-on: ubuntu-latest
     steps:

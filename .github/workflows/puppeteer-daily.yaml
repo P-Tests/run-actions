@@ -14,7 +14,6 @@ on:
           - all
           - windows
           - linux
-          - macos
       test_path:
         description: 'Specific test file or directory'
         required: false
@@ -134,13 +133,11 @@ jobs:
         run: |
           OS="$OS_INPUT"
           if [ -z "$OS" ] || [ "$OS" == "all" ]; then
-            echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"},{"name":"linux","runner":"ubuntu-latest","config":"linux"},{"name":"macos","runner":"macos-latest","config":"mac"}]}' >> $GITHUB_OUTPUT
+            echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"},{"name":"linux","runner":"ubuntu-latest","config":"linux"}]}' >> $GITHUB_OUTPUT
           elif [ "$OS" == "windows" ]; then
             echo 'matrix={"os":[{"name":"windows","runner":"windows-latest","config":"win"}]}' >> $GITHUB_OUTPUT
           elif [ "$OS" == "linux" ]; then
             echo 'matrix={"os":[{"name":"linux","runner":"ubuntu-latest","config":"linux"}]}' >> $GITHUB_OUTPUT
-          elif [ "$OS" == "macos" ]; then
-            echo 'matrix={"os":[{"name":"macos","runner":"macos-latest","config":"mac"}]}' >> $GITHUB_OUTPUT
           fi
 
   install-deps:
@@ -285,57 +282,6 @@ jobs:
           clean: false
           threads: 1
 
-  start-docspaceEU-macos:
-    name: Start launch - DocSpace EU - macos
-    needs: [prepare-docspaceEU, run-docspaceEU-linux]
-    if: ${{ !cancelled() && needs.prepare-docspaceEU.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Start launch
-        uses: ./.github/actions/rp-start-launch
-        with:
-          provider: docspaceEU
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          launch_name: ${{ inputs.launch_name || 'Daily Tests' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-docspaceEU.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-
-  run-docspaceEU-macos:
-    name: DocSpace EU - macos - Chunk ${{ matrix.chunk }}
-    needs: [prepare-docspaceEU, start-docspaceEU-macos]
-    if: ${{ !cancelled() && needs.start-docspaceEU-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        chunk: ${{ fromJson(needs.prepare-docspaceEU.outputs.matrix).chunk }}
-      fail-fast: false
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Run tests
-        uses: ./.github/actions/puppeteer-run-chunk
-        with:
-          provider: docspaceEU
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          chunk_id: ${{ matrix.chunk }}
-          chunk_size: ${{ needs.prepare-docspaceEU.outputs.chunk_size }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-docspaceEU.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-          clean: false
-          threads: 1
-
   post-docspaceEU-windows:
     name: Post - DocSpace EU - windows
     needs: [prepare-docspaceEU, run-docspaceEU-windows, start-docspaceEU-windows]
@@ -381,30 +327,6 @@ jobs:
           telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-  post-docspaceEU-macos:
-    name: Post - DocSpace EU - macos
-    needs: [prepare-docspaceEU, run-docspaceEU-macos, start-docspaceEU-macos]
-    if: ${{ always() && needs.start-docspaceEU-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report DocSpace EU - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: docspaceEU
-          os_name: macos
-          job_name_prefix: 'DocSpace EU'
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-docspaceEU.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
 
   prepare-docspaceUS:
     name: Prepare - DocSpace US
@@ -531,57 +453,6 @@ jobs:
           clean: false
           threads: 1
 
-  start-docspaceUS-macos:
-    name: Start launch - DocSpace US - macos
-    needs: [prepare-docspaceUS, run-docspaceUS-linux]
-    if: ${{ !cancelled() && needs.prepare-docspaceUS.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Start launch
-        uses: ./.github/actions/rp-start-launch
-        with:
-          provider: docspaceUS
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          launch_name: ${{ inputs.launch_name || 'Daily Tests' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-docspaceUS.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-
-  run-docspaceUS-macos:
-    name: DocSpace US - macos - Chunk ${{ matrix.chunk }}
-    needs: [prepare-docspaceUS, start-docspaceUS-macos]
-    if: ${{ !cancelled() && needs.start-docspaceUS-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        chunk: ${{ fromJson(needs.prepare-docspaceUS.outputs.matrix).chunk }}
-      fail-fast: false
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Run tests
-        uses: ./.github/actions/puppeteer-run-chunk
-        with:
-          provider: docspaceUS
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          chunk_id: ${{ matrix.chunk }}
-          chunk_size: ${{ needs.prepare-docspaceUS.outputs.chunk_size }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-docspaceUS.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-          clean: false
-          threads: 1
-
   post-docspaceUS-windows:
     name: Post - DocSpace US - windows
     needs: [prepare-docspaceUS, run-docspaceUS-windows, start-docspaceUS-windows]
@@ -627,30 +498,6 @@ jobs:
           telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-  post-docspaceUS-macos:
-    name: Post - DocSpace US - macos
-    needs: [prepare-docspaceUS, run-docspaceUS-macos, start-docspaceUS-macos]
-    if: ${{ always() && needs.start-docspaceUS-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report DocSpace US - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: docspaceUS
-          os_name: macos
-          job_name_prefix: 'DocSpace US'
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-docspaceUS.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
 
   prepare-ncoc:
     name: Prepare - NCOC
@@ -777,57 +624,6 @@ jobs:
           clean: false
           threads: 1
 
-  start-ncoc-macos:
-    name: Start launch - NCOC - macos
-    needs: [prepare-ncoc, run-ncoc-linux]
-    if: ${{ !cancelled() && needs.prepare-ncoc.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Start launch
-        uses: ./.github/actions/rp-start-launch
-        with:
-          provider: ncoc
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          launch_name: ${{ inputs.launch_name || 'Daily Tests' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-ncoc.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-
-  run-ncoc-macos:
-    name: NCOC - macos - Chunk ${{ matrix.chunk }}
-    needs: [prepare-ncoc, start-ncoc-macos]
-    if: ${{ !cancelled() && needs.start-ncoc-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        chunk: ${{ fromJson(needs.prepare-ncoc.outputs.matrix).chunk }}
-      fail-fast: false
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Run tests
-        uses: ./.github/actions/puppeteer-run-chunk
-        with:
-          provider: ncoc
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          chunk_id: ${{ matrix.chunk }}
-          chunk_size: ${{ needs.prepare-ncoc.outputs.chunk_size }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-ncoc.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-          clean: false
-          threads: 1
-
   post-ncoc-windows:
     name: Post - NCOC - windows
     needs: [prepare-ncoc, run-ncoc-windows, start-ncoc-windows]
@@ -873,30 +669,6 @@ jobs:
           telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-  post-ncoc-macos:
-    name: Post - NCOC - macos
-    needs: [prepare-ncoc, run-ncoc-macos, start-ncoc-macos]
-    if: ${{ always() && needs.start-ncoc-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report NCOC - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: ncoc
-          os_name: macos
-          job_name_prefix: 'NCOC'
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-ncoc.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
 
   prepare-ocis:
     name: Prepare - OCIS
@@ -1023,57 +795,6 @@ jobs:
           clean: false
           threads: 1
 
-  start-ocis-macos:
-    name: Start launch - OCIS - macos
-    needs: [prepare-ocis, run-ocis-linux]
-    if: ${{ !cancelled() && needs.prepare-ocis.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Start launch
-        uses: ./.github/actions/rp-start-launch
-        with:
-          provider: ocis
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          launch_name: ${{ inputs.launch_name || 'Daily Tests' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-ocis.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-
-  run-ocis-macos:
-    name: OCIS - macos - Chunk ${{ matrix.chunk }}
-    needs: [prepare-ocis, start-ocis-macos]
-    if: ${{ !cancelled() && needs.start-ocis-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        chunk: ${{ fromJson(needs.prepare-ocis.outputs.matrix).chunk }}
-      fail-fast: false
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Run tests
-        uses: ./.github/actions/puppeteer-run-chunk
-        with:
-          provider: ocis
-          suite: ${{ inputs.test_path == '' && 'daily' || '' }}
-          chunk_id: ${{ matrix.chunk }}
-          chunk_size: ${{ needs.prepare-ocis.outputs.chunk_size }}
-          os_name: macos
-          os_config: config_chrome_mac.json
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          read_pat: ${{ secrets.READ_PAT }}
-          branch: ${{ needs.prepare-ocis.outputs.branch }}
-          report_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          test_path: ${{ inputs.test_path }}
-          clean: false
-          threads: 1
-
   post-ocis-windows:
     name: Post - OCIS - windows
     needs: [prepare-ocis, run-ocis-windows, start-ocis-windows]
@@ -1120,33 +841,9 @@ jobs:
           telegram_to: ${{ secrets.TELEGRAM_TO }}
           notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
 
-  post-ocis-macos:
-    name: Post - OCIS - macos
-    needs: [prepare-ocis, run-ocis-macos, start-ocis-macos]
-    if: ${{ always() && needs.start-ocis-macos.result == 'success' && (inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos') }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Report OCIS - macos
-        uses: ./.github/actions/puppeteer-post
-        with:
-          provider: ocis
-          os_name: macos
-          job_name_prefix: 'OCIS'
-          project_name: ${{ inputs.project_name || 'docsserver-daily' }}
-          api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
-          branch: ${{ needs.prepare-ocis.outputs.branch }}
-          read_pat: ${{ secrets.READ_PAT }}
-          telegram_token: ${{ secrets.TELEGRAM_TOKEN }}
-          telegram_to: ${{ secrets.TELEGRAM_TO }}
-          notify: ${{ github.event_name != 'workflow_dispatch' || inputs.notify }}
-
-
   clean-docspaceEU:
     name: Clean - DocSpace EU
-    needs: [prepare-docspaceEU, post-docspaceEU-windows, post-docspaceEU-linux, post-docspaceEU-macos]
+    needs: [prepare-docspaceEU, post-docspaceEU-windows, post-docspaceEU-linux]
     if: ${{ !cancelled() && needs.prepare-docspaceEU.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.clean }}
     runs-on: ubuntu-latest
     steps:
@@ -1161,7 +858,7 @@ jobs:
 
   clean-docspaceUS:
     name: Clean - DocSpace US
-    needs: [prepare-docspaceUS, post-docspaceUS-windows, post-docspaceUS-linux, post-docspaceUS-macos]
+    needs: [prepare-docspaceUS, post-docspaceUS-windows, post-docspaceUS-linux]
     if: ${{ !cancelled() && needs.prepare-docspaceUS.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.clean }}
     runs-on: ubuntu-latest
     steps:
@@ -1176,7 +873,7 @@ jobs:
 
   clean-ncoc:
     name: Clean - NCOC
-    needs: [prepare-ncoc, post-ncoc-windows, post-ncoc-linux, post-ncoc-macos]
+    needs: [prepare-ncoc, post-ncoc-windows, post-ncoc-linux]
     if: ${{ !cancelled() && needs.prepare-ncoc.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.clean) }}
     runs-on: ubuntu-latest
     steps:
@@ -1191,7 +888,7 @@ jobs:
 
   clean-ocis:
     name: Clean - OCIS
-    needs: [prepare-ocis, post-ocis-windows, post-ocis-linux, post-ocis-macos]
+    needs: [prepare-ocis, post-ocis-windows, post-ocis-linux]
     if: ${{ !cancelled() && needs.prepare-ocis.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.clean) }}
     runs-on: ubuntu-latest
     steps:

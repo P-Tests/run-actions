@@ -6,7 +6,7 @@ inputs:
     description: 'Provider name (e.g. docspaceEU, ncoc, ocis)'
     required: true
   os_name:
-    description: 'Operating system name (windows, linux, macos)'
+    description: 'Operating system name (windows, linux)'
     required: true
   project_name:
     description: 'Report Portal project name'

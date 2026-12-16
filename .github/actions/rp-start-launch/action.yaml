@@ -6,7 +6,7 @@ inputs:
     description: 'Provider to test (e.g. docspaceEU, ncoc, ocis)'
     required: true
   os_name:
-    description: 'Operating system the chunks run on (windows, linux, macos); the platform attribute of the launch'
+    description: 'Operating system the chunks run on (windows, linux); the platform attribute of the launch'
     required: true
   os_config:
     description: 'OS-specific config file name the chunks run with'
