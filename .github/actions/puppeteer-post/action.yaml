@@ -35,7 +35,7 @@ inputs:
     description: 'Telegram chat ID'
     required: true
   notify:
-    description: 'Send the Telegram notification: on a scheduled run only when the result differs from the previous scheduled run'
+    description: 'Send the Telegram notification: on a scheduled run when the result differs from the previous scheduled run, on a manual run when it is not green or green after a run that was not'
     required: false
     default: 'true'
 
@@ -77,31 +77,33 @@ runs:
         CURRENT=$(signature <<< "$CHUNKS_JSON")
         GREEN=$(jq '.ran and (.problems | length == 0)' <<< "$CURRENT")
 
-        # A manual run (a subset, another branch) is no baseline and has none: it reports as before, when not green.
-        if [[ "$EVENT_NAME" != "schedule" ]]; then
-          [[ "$GREEN" == "true" ]] && SEND=false || SEND=true
-          echo "Not a scheduled run - send=$SEND"
-          echo "send=$SEND" >> "$GITHUB_OUTPUT"
-          exit 0
-        fi
-
+        # A scheduled run is compared with the previous scheduled one. A manual run (a subset, another branch) is no
+        # baseline for those; it is compared with the previous run of any kind, to report a recovery.
+        [[ "$EVENT_NAME" == "schedule" ]] && EVENTS="event=schedule&" || EVENTS=""
         WORKFLOW_ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.workflow_id')
         PREVIOUS=""
         PREVIOUS_URL=""
-        for PREVIOUS_ID in $(gh api "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs?event=schedule&per_page=10" \
-            --jq ".workflow_runs[] | select(.id < $RUN_ID) | .id"); do
+        for RUN in $(gh api "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs?${EVENTS}per_page=10" \
+            --jq ".workflow_runs[] | select(.id < $RUN_ID and .status == \"completed\") | \"\(.id):\(.event)\""); do
+          PREVIOUS_ID="${RUN%%:*}"
           JOBS=$(gh run view "$PREVIOUS_ID" --json jobs \
             | jq -c --arg prefix "$PREFIX" '[.jobs[] | select(.name | startswith($prefix)) | {name, status, conclusion}]')
-          if [[ "$(jq 'length > 0 and all(.status == "completed")' <<< "$JOBS")" == "true" ]]; then
+          # A scheduled run always has every provider and system: none of these chunks there means they did not run,
+          # which is a result too. A manual run without them just did not include them.
+          if [[ "$(jq 'length > 0 and all(.status == "completed")' <<< "$JOBS")" == "true" ]] \
+              || [[ "${RUN##*:}" == "schedule" && "$(jq 'length' <<< "$JOBS")" == "0" ]]; then
             PREVIOUS=$(signature <<< "$JOBS")
             PREVIOUS_URL="${{ github.server_url }}/$GH_REPO/actions/runs/$PREVIOUS_ID"
             break
           fi
         done
 
-        if [[ -z "$PREVIOUS" ]]; then
+        if [[ "$EVENT_NAME" != "schedule" && "$GREEN" != "true" ]]; then
+          SEND=true
+          echo "Not a scheduled run and not green - send=$SEND"
+        elif [[ -z "$PREVIOUS" ]]; then
           [[ "$GREEN" == "true" ]] && SEND=false || SEND=true
-          echo "No previous scheduled run of '$PREFIX' - send=$SEND"
+          echo "No previous run of '$PREFIX' - send=$SEND"
         elif [[ "$PREVIOUS" == "$CURRENT" ]]; then
           SEND=false
           echo "Same result as $PREVIOUS_URL - skipping Telegram notification"
