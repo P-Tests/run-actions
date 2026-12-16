@@ -72,11 +72,21 @@ runs:
         ref: ${{ inputs.branch }}
         fetch-depth: 1
 
-    - name: Checkout puppeteer/files (pp-files submodule)
+    - name: Locate the pp-files submodule
+      id: files-path
+      shell: bash
+      run: |
+        if grep -qE '^\s*path\s*=\s*files\s*$' Dep.Tests/.gitmodules; then
+          echo "path=Dep.Tests/files" >> "$GITHUB_OUTPUT"
+        else
+          echo "path=Dep.Tests/puppeteer/files" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Checkout test files (pp-files submodule)
       uses: actions/checkout@v7
       with:
         repository: ONLYOFFICE-data/pp-files
-        path: Dep.Tests/puppeteer/files
+        path: ${{ steps.files-path.outputs.path }}
         token: ${{ inputs.read_pat }}
         fetch-depth: 1
 
@@ -96,7 +106,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: Dep.Tests/tools/report_portal/pip_modules
-        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/config.json') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/pip_versions.json') }}
 
     - name: Set up Node.js
       uses: actions/setup-node@v6
@@ -115,6 +125,14 @@ runs:
       shell: bash
       working-directory: Dep.Tests/puppeteer/engine
       run: npm ci --prefer-offline --no-audit
+
+    - name: Install the shared verification readers
+      shell: bash
+      working-directory: Dep.Tests
+      run: |
+        if [ -f tools/verification/package-lock.json ]; then
+          npm ci --prefix tools/verification --prefer-offline --no-audit
+        fi
 
     - name: Cache Puppeteer browsers
       id: cache-puppeteer
@@ -138,13 +156,18 @@ runs:
         PROJECT_NAME: ${{ inputs.project_name }}
         REPORT_API_KEY: ${{ inputs.report_key }}
       run: |
-        node -e "
-          const fs = require('fs');
-          const config = JSON.parse(fs.readFileSync('Dep.Tests/tools/report_portal/config.json', 'utf8'));
-          config.api_key = process.env.REPORT_API_KEY;
-          config.project_name = process.env.PROJECT_NAME;
-          fs.writeFileSync('Dep.Tests/tools/report_portal/config.json', JSON.stringify(config, null, 2));
-        "
+        # Dep.Tests reads its ReportPortal settings from .env; the build tags before that change read config.json,
+        # and the workflows check Dep.Tests out at those tags, so the key goes into both.
+        if [ -f Dep.Tests/tools/report_portal/config.json ]; then
+          node -e "
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync('Dep.Tests/tools/report_portal/config.json', 'utf8'));
+            config.api_key = process.env.REPORT_API_KEY;
+            config.project_name = process.env.PROJECT_NAME;
+            fs.writeFileSync('Dep.Tests/tools/report_portal/config.json', JSON.stringify(config, null, 2));
+          "
+        fi
+        printf 'RP_API_KEY=%s\nRP_PROJECT_NAME=%s\n' "$REPORT_API_KEY" "$PROJECT_NAME" > Dep.Tests/tools/report_portal/.env
 
     - name: Download launch
       uses: actions/download-artifact@v5

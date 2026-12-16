@@ -62,7 +62,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: Dep.Tests/tools/report_portal/pip_modules
-        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/config.json') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/pip_versions.json') }}
 
     - name: Download launch
       uses: actions/download-artifact@v5
@@ -79,13 +79,18 @@ runs:
         REPORT_API_KEY: ${{ inputs.api_key }}
         ANALYZE: ${{ inputs.analyze }}
       run: |
-        node -e "
-          const fs = require('fs');
-          const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
-          config.api_key = process.env.REPORT_API_KEY;
-          config.project_name = process.env.PROJECT_NAME;
-          fs.writeFileSync('config.json', JSON.stringify(config, null, 2));
-        "
+        # Dep.Tests reads its ReportPortal settings from .env; the build tags before that change read config.json,
+        # and the workflows check Dep.Tests out at those tags, so the key goes into both.
+        if [ -f config.json ]; then
+          node -e "
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync('config.json', 'utf8'));
+            config.api_key = process.env.REPORT_API_KEY;
+            config.project_name = process.env.PROJECT_NAME;
+            fs.writeFileSync('config.json', JSON.stringify(config, null, 2));
+          "
+        fi
+        printf 'RP_API_KEY=%s\nRP_PROJECT_NAME=%s\n' "$REPORT_API_KEY" "$PROJECT_NAME" > .env
 
         set +e
         python finish_launch.py --launch rp_launch.json 2>&1 | tee finish_output.log

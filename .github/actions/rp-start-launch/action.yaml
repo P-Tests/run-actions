@@ -81,7 +81,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: Dep.Tests/tools/report_portal/pip_modules
-        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/config.json') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-rp-modules-${{ hashFiles('Dep.Tests/tools/report_portal/pip_versions.json') }}
 
     - name: Set up Node.js
       uses: actions/setup-node@v6
@@ -108,14 +108,20 @@ runs:
         LAUNCH_NAME: ${{ inputs.launch_name }}
         REPORT_API_KEY: ${{ inputs.report_key }}
       run: |
-        node -e "
-          const fs = require('fs');
-          const config = JSON.parse(fs.readFileSync('Dep.Tests/tools/report_portal/config.json', 'utf8'));
-          config.api_key = process.env.REPORT_API_KEY;
-          config.project_name = process.env.PROJECT_NAME;
-          config.launch_name = process.env.LAUNCH_NAME;
-          fs.writeFileSync('Dep.Tests/tools/report_portal/config.json', JSON.stringify(config, null, 2));
-        "
+        # Dep.Tests reads its ReportPortal settings from .env; the build tags before that change read config.json,
+        # and the workflows check Dep.Tests out at those tags, so the key goes into both.
+        if [ -f Dep.Tests/tools/report_portal/config.json ]; then
+          node -e "
+            const fs = require('fs');
+            const config = JSON.parse(fs.readFileSync('Dep.Tests/tools/report_portal/config.json', 'utf8'));
+            config.api_key = process.env.REPORT_API_KEY;
+            config.project_name = process.env.PROJECT_NAME;
+            config.launch_name = process.env.LAUNCH_NAME;
+            fs.writeFileSync('Dep.Tests/tools/report_portal/config.json', JSON.stringify(config, null, 2));
+          "
+        fi
+        printf 'RP_API_KEY=%s\nRP_PROJECT_NAME=%s\n' "$REPORT_API_KEY" "$PROJECT_NAME" > Dep.Tests/tools/report_portal/.env
+        printf 'RP_LAUNCH_NAME=%s\n' "$LAUNCH_NAME" >> Dep.Tests/tools/report_portal/.env
 
     - name: Configure test server URL
       if: ${{ inputs.url != '' }}
@@ -185,7 +191,8 @@ runs:
           echo "::warning::No launch id in the launch URL '$RP_URL': the uiType attribute is not added"
           exit 0
         fi
-        ENDPOINT=$(jq -r '.endpoint' Dep.Tests/tools/report_portal/config.json)
+        # The address is the launch URL up to its /ui/ part: whatever settings file the checked-out ref has.
+        ENDPOINT="${RP_URL%%/ui/*}"
         BODY=$(jq -nc --argjson id "${BASH_REMATCH[1]}" --arg type "$UI_TYPE" \
           '{ids: [$id], attributes: [{action: "CREATE", to: {key: "uiType", value: $type}}]}')
 
