@@ -1,0 +1,34 @@
+name: 'Python Packages'
+description: 'Restore the Python packages of the Dep.Tests checked out into ./Dep.Tests from the cache and install them on a miss (after actions/setup-python)'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Read the Python version
+      id: python
+      shell: bash
+      run: echo "version=$(python -c 'import sys; print("%d.%d" % sys.version_info[:2])')" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Python packages
+      id: cache
+      uses: actions/cache@v5
+      with:
+        path: |
+          Dep.Tests/tools/report_portal/pip_modules
+          Dep.Tests/puppeteer/engine/script/python/pip_modules
+        key: ${{ runner.os }}-${{ runner.arch }}-python${{ steps.python.outputs.version }}-packages-${{ hashFiles('Dep.Tests/tools/report_portal/requirements.txt', 'Dep.Tests/puppeteer/engine/script/python/requirements.txt', 'Dep.Tests/tools/report_portal/pip_versions.json', 'Dep.Tests/puppeteer/engine/script/python/pip_versions.json') }}
+
+    - name: Install Python packages
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: Dep.Tests
+      # A ref with requirements.txt installs them with prepare_python of its own install.py. The build tags made before
+      # it have pip_versions.json and a safe_import that fills pip_modules one package at a time, which on Windows fails
+      # replacing requests over its loaded .pyd: those get every pin in one pip call. Any other ref installs for itself.
+      run: |
+        if [ -f tools/report_portal/requirements.txt ]; then
+          python -c "import sys; sys.path.insert(0, 'puppeteer/engine'); from script.python.install import prepare_python; prepare_python()"
+        elif [ -f tools/report_portal/pip_versions.json ]; then
+          python -m pip install --target tools/report_portal/pip_modules --disable-pip-version-check $(python -c \
+            "import json; print(' '.join(f'{n}=={v}' for n, v in json.load(open('tools/report_portal/pip_versions.json')).items()))")
+        fi
