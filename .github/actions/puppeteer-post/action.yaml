@@ -17,10 +17,6 @@ inputs:
   api_key:
     description: 'Report Portal API key'
     required: true
-  analyze:
-    description: 'Run the Report Portal auto-analyzer on the finished launch'
-    required: false
-    default: 'true'
   branch:
     description: 'Dep.Tests branch to checkout'
     required: false
@@ -52,7 +48,6 @@ runs:
         api_key: ${{ inputs.api_key }}
         branch: ${{ inputs.branch }}
         read_pat: ${{ inputs.read_pat }}
-        analyze: ${{ inputs.analyze }}
 
     - name: Collect chunk jobs info
       id: collect-chunks

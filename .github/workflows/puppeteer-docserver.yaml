@@ -58,11 +58,6 @@ on:
         required: false
         default: ''
         type: string
-      analyze:
-        description: 'Run the ReportPortal auto-analyzer when the launch is complete'
-        required: false
-        default: true
-        type: boolean
       notify:
         description: 'Send the Telegram notification'
         required: false
@@ -242,7 +237,6 @@ jobs:
           api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
           read_pat: ${{ secrets.READ_PAT }}
           branch: ${{ needs.prepare.outputs.branch }}
-          analyze: ${{ inputs.analyze }}
 
   # all runs windows, then linux, each into a launch of its own: the linux launch starts when the windows
   # chunks are over - passed, failed or skipped - so only one system loads the stand.
@@ -323,7 +317,6 @@ jobs:
           api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
           read_pat: ${{ secrets.READ_PAT }}
           branch: ${{ needs.prepare.outputs.branch }}
-          analyze: ${{ inputs.analyze }}
 
   final-summary-windows:
     name: Windows Test Summary

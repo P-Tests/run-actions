@@ -51,11 +51,6 @@ on:
         required: false
         default: ''
         type: string
-      analyze:
-        description: 'Run the ReportPortal auto-analyzer when the launch is complete'
-        required: false
-        default: true
-        type: boolean
       notify:
         description: 'Send the Telegram notification'
         required: false
@@ -219,7 +214,6 @@ jobs:
           api_key: ${{ inputs.api_key || secrets.REPORT_KEY }}
           read_pat: ${{ secrets.READ_PAT }}
           branch: ${{ needs.prepare.outputs.branch }}
-          analyze: ${{ inputs.analyze }}
 
   final-summary-linux:
     name: Linux Test Summary

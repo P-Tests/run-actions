@@ -124,8 +124,9 @@ Whatever its name, the launch has the attribute `uiType:desktop`: filter the lau
 build a widget on it. The *DocServer - All tests* dashboard in ReportPortal puts the desktop and
 the mobile launches together.
 
-The auto-analyzer (section 11) compares a launch with the earlier launches of the same name,
-so each name keeps a history of its own.
+ReportPortal analyzes the failures of a finished launch itself; the project's
+*Settings - Auto-Analysis* page sets which launches it compares them with. When these are the
+launches of the same name, each name keeps a history of its own.
 
 ## 10. ReportPortal API key (optional)
 
@@ -135,27 +136,6 @@ The ReportPortal access key.
 - Set: overrides the secret for this run.
 
 Leave empty unless a different key is required.
-
-## 11. Run the ReportPortal auto-analyzer (default on)
-
-Starts the ReportPortal auto-analyzer as soon as the launch is complete, so the failures do
-not have to be analyzed by hand. The analyzer compares them with the history of launches
-with the same name and assigns the known defect types automatically.
-
-It runs inside the job that completes the launch: the *Merge ... Launches* job right after
-the merge, or - when the whole run fits into a single chunk and there is nothing to merge -
-the chunk job itself, after the tests. The job only starts the analysis; ReportPortal
-performs it in the background, so nothing waits for the result.
-
-The settings match the defaults of the *Analyze Launches* dialog in ReportPortal: the base is
-*Current and all previous launches with the same name*, and all three kinds of items are
-analyzed (to investigate, analyzed automatically, analyzed manually). The rest - similarity
-thresholds, indexed log lines - comes from the project's *Settings - Auto-Analysis* page.
-
-- On: every complete launch is sent to the analyzer.
-- Off: launches are left unanalyzed; they can still be analyzed manually in ReportPortal.
-
-A failure to start the analysis is reported as a warning and does not fail the run.
 
 ## Typical run
 
@@ -191,8 +171,8 @@ What differs from the desktop workflow:
 The name of a run on the *Actions* tab starts with the name of its workflow
 (`Puppeteer DocServer test - Mobile Web - kim`), and the Telegram message has it in *Workflow*.
 
-The other fields - stand, branch, chunk size, clean, the ReportPortal fields, the analyzer -
-work as in sections 2 and 4-11. The test path has to be inside `tests/web/mobile`; with one the
+The other fields - stand, branch, chunk size, clean, the ReportPortal fields - work as
+in sections 2 and 4-10. The test path has to be inside `tests/web/mobile`; with one the
 launch is named `Github Action Target Tests`, as in the desktop workflow.
 
 To run both kinds of tests, start both workflows: the second run waits for the first.
@@ -234,7 +214,6 @@ The **Daily** and **SaaS Hourly** workflows are structured similarly, with two d
   no tag fails in *Resolve branches*, and its runs do not start.
 - They run on a schedule (cron) and can also be started manually via *Run workflow* with
   the same fields (operating system, test path, chunk size, clean, ReportPortal fields).
-- The auto-analyzer runs there as well, always on, in the same job that completes the launch.
 - There is no workflow per UI type and no `uiType` attribute: they run the `daily` / `hourly`
   suite of each provider, a fixed list of tests, not a folder.
 - They share one concurrency group without a queue: at most one run waits, and a newer one
